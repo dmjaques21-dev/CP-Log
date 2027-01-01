@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Assignment Board — Google Sheets Roster Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col relative">
+
+  <!-- Subdued Background Emblem Watermark -->
+  <div aria-hidden="true" class="fixed inset-0 pointer-events-none z-0 flex items-center justify-center overflow-hidden pt-12">
+    <svg viewBox="0 0 500 500" class="w-[min(80vw,660px)] h-[min(80vw,660px)] opacity-[0.13] select-none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer Ring -->
+      <circle cx="250" cy="250" r="236" fill="none" stroke="#3a451c" stroke-width="18" />
+
+      <!-- Dagger Pommel & Ribbed Grip -->
+      <path d="M244 40 C244 35 256 35 256 40 L258 49 L262 53 L258 59 L262 65 L258 71 L262 77 L258 83 L262 89 L258 95 L261 106 L239 106 L242 95 L238 89 L242 83 L238 77 L242 71 L238 65 L242 59 L238 53 L242 49 Z" fill="#3a451c" />
+
+      <!-- Dagger Crossguard -->
+      <path d="M201 114 C205 110 218 112 232 111 L238 106 L262 106 L268 111 C282 112 295 110 299 114 C302 117 298 122 290 123 L274 124 L268 130 L232 130 L226 124 L210 123 C202 122 198 117 201 114 Z" fill="#3a451c" />
+
+      <!-- Upper Dagger Blade (Split by Central Fuller) -->
+      <path d="M234 129 L247 129 L247 202 C239 203 231 205 225 208 L225 156 L234 138 Z" fill="#3a451c" />
+      <path d="M253 129 L266 129 L266 138 L275 156 L275 208 C269 205 261 203 253 202 Z" fill="#3a451c" />
+
+      <!-- Chevron / Triangle Legs -->
+      <polygon points="215,164 215,197 143,326 121,326" fill="#3a451c" />
+      <polygon points="285,164 379,326 357,326 285,197" fill="#3a451c" />
+
+      <!-- Center "C" -->
+      <path d="M286 241 A 48 48 0 1 0 286 303" fill="none" stroke="#3a451c" stroke-width="16" stroke-linecap="butt" />
+
+      <!-- Thin Blue Line Base Bar -->
+      <polygon points="113,341 387,341 396,357 104,357" fill="#213cb0" />
+
+      <!-- Lower Dagger Tip (Split by Central Fuller) -->
+      <path d="M231 368 L247 368 L247 458 L235 418 Z" fill="#3a451c" />
+      <path d="M253 368 L269 368 L265 418 L253 458 Z" fill="#3a451c" />
+    </svg>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight truncate">Assignment Board</h1>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span id="sourceBadge" class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span>Sample Roster</span>
+            </span>
+            <span id="lastSyncText" class="hidden sm:inline text-slate-500"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="refreshSheetBtn" type="button" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Sync</span>
+        </button>
+        <button id="openSheetModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>Link Google Sheet</span>
+        </button>
+        <button id="copySummaryBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition">
+          <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Copy Breakdown</span>
+        </button>
+        <button id="clearAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/60 hover:text-rose-200 hover:border-rose-700/70 text-slate-300 text-xs sm:text-sm font-medium border border-slate-700 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="relative z-10 flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT SIDE: Roster & Quick Assignment -->
+    <section class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+      <!-- Selected Member Quick-Assign Panel -->
+      <div class="bg-white/85 backdrop-blur-[2px] rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="user-check" class="w-4 h-4 text-blue-600 shrink-0"></i>
+            <h2 class="text-sm font-semibold text-slate-800 truncate">Assign Selected</h2>
+          </div>
+          <button id="clearSelectionBtn" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-800 transition">
+            Deselect
+          </button>
+        </div>
+
+        <div class="p-4">
+          <!-- Selected Indicator -->
+          <div id="selectedMemberBanner" class="mb-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-500 flex items-center justify-between gap-2">
+            <span>Select a name from the roster below, then click an assignment.</span>
+          </div>
+
+          <!-- Assignment Buttons Grouped -->
+          <div id="assignmentButtonsContainer" class="space-y-2.5">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Roster List Card -->
+      <div class="bg-white/85 backdrop-blur-[2px] rounded-xl border border-slate-200/90 shadow-sm flex flex-col overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="users" class="w-4 h-4 text-slate-600"></i>
+            <h2 class="text-sm font-semibold text-slate-800">Personnel Roster</h2>
+            <span id="rosterCountPill" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">0</span>
+          </div>
+          <button id="toggleAddMemberBtn" type="button" class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Add</span>
+          </button>
+        </div>
+
+        <!-- Inline Quick Add Member Form -->
+        <form id="addMemberForm" class="hidden p-3 bg-blue-50/60 border-b border-blue-100 space-y-2">
+          <input id="newMemberName" type="text" placeholder="Name (e.g. J. Ramirez)" required class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+            <input id="newMemberSpecialty1" type="text" placeholder="Specialty 1 *" required class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="newMemberSpecialty2" type="text" placeholder="Specialty 2 (opt)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="newMemberSpecialty3" type="text" placeholder="Specialty 3 (opt)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="flex items-center justify-end gap-2">
+            <button id="cancelAddMemberBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:bg-slate-200/70 transition">Cancel</button>
+            <button type="submit" class="px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition">Add to Roster</button>
+          </div>
+        </form>
+
+        <!-- Search & Filter Controls -->
+        <div class="p-3 border-b border-slate-200 space-y-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="rosterSearchInput" type="text" placeholder="Search name or specialty..." class="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button id="filterAllBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm transition">All</button>
+              <button id="filterUnassignedBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Unassigned</button>
+              <button id="filterAssignedBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Assigned</button>
+            </div>
+            <select id="specialtyFilterSelect" aria-label="Filter by specialty" class="text-xs rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 max-w-[170px]">
+              <option value="ALL">All Specialties</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Roster Items -->
+        <div id="rosterList" class="divide-y divide-slate-100 max-h-[520px] overflow-y-auto custom-scroll">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDE: Assignment Breakdown -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+
+      <!-- KPI & Overall Specialty Breakdown Strip -->
+      <div class="bg-white/85 backdrop-blur-[2px] rounded-xl border border-slate-200/90 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-4 sm:gap-6 flex-wrap">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Roster</div>
+              <div id="kpiTotal" class="text-xl font-bold text-slate-900">0</div>
+            </div>
+            <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">Assigned</div>
+              <div id="kpiAssigned" class="text-xl font-bold text-emerald-700">0</div>
+            </div>
+            <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Unassigned</div>
+              <div id="kpiUnassigned" class="text-xl font-bold text-amber-600">0</div>
+            </div>
+            <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600">Active Units</div>
+              <div id="kpiActiveUnits" class="text-xl font-bold text-blue-700">0 / 10</div>
+            </div>
+          </div>
+
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+            <input id="hideEmptyToggle" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span>Hide empty assignments</span>
+          </label>
+        </div>
+
+
+      </div>
+
+      <!-- Assignment Breakdown Groups -->
+      <div id="breakdownContainer" class="space-y-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Link Google Sheet Modal -->
+  <div id="sheetModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <i data-lucide="table-2" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Connect Google Sheets Roster</h3>
+            <p class="text-xs text-slate-500">Supports <code class="bg-slate-100 px-1 rounded">NAME</code> + up to 3 <code class="bg-slate-100 px-1 rounded">SPECIALTY</code> columns (or comma-separated)</p>
+          </div>
+        </div>
+        <button id="closeSheetModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 flex gap-4 text-sm font-medium">
+        <button id="tabUrlBtn" type="button" class="pb-2.5 border-b-2 border-emerald-600 text-emerald-700 transition">Google Sheet Link</button>
+        <button id="tabPasteBtn" type="button" class="pb-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">Paste from Sheets</button>
+        <button id="tabUploadBtn" type="button" class="pb-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">Upload CSV</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll space-y-4">
+        <!-- Error / Status Box -->
+        <div id="modalFeedback" class="hidden rounded-lg px-3.5 py-2.5 text-xs"></div>
+
+        <!-- Tab 1: Google Sheet URL -->
+        <div id="tabUrlPanel" class="space-y-3">
+          <div>
+            <label for="sheetUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">Google Sheets URL or Published CSV Link</label>
+            <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/1ABC.../edit#gid=0" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 space-y-1.5">
+            <p class="font-semibold text-slate-700">How to enable live sync from Google Sheets:</p>
+            <ol class="list-decimal list-inside space-y-1">
+              <li>Include a <strong>NAME</strong> column and either <strong>SPECIALTY 1–3</strong> columns or a comma-separated <strong>SPECIALTY</strong> column (up to 3 per person).</li>
+              <li>In Google Sheets, click <strong>Share → Anyone with the link (Viewer)</strong>, or <strong>File → Share → Publish to web → CSV</strong>.</li>
+              <li>Paste the link above and click <strong>Connect &amp; Load</strong>.</li>
+            </ol>
+            <p class="text-slate-500 pt-1">Using a restricted/private sheet? Switch to the <strong>Paste from Sheets</strong> tab to copy-paste rows directly.</p>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <button id="loadSampleBtn" type="button" class="text-xs font-medium text-slate-500 hover:text-slate-800 underline">Load Sample Roster</button>
+            <button id="connectSheetUrlBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="link" class="w-4 h-4"></i>
+              <span>Connect &amp; Load</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Paste from Sheets -->
+        <div id="tabPastePanel" class="hidden space-y-3">
+          <div>
+            <label for="pasteDataInput" class="block text-xs font-semibold text-slate-700 mb-1">Copy cells directly from Google Sheets and paste below</label>
+            <textarea id="pasteDataInput" rows="7" placeholder="NAME&#9;SPECIALTY 1&#9;SPECIALTY 2&#9;SPECIALTY 3&#10;Member 01&#9;Team Leader&#9;Breacher&#9;Entry&#10;Member 02&#9;Medic&#9;Driver&#10;Member 03&#9;Sniper / Observer, Comms" class="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button id="importPasteBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="check" class="w-4 h-4"></i>
+              <span>Import Pasted Roster</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Upload CSV -->
+        <div id="tabUploadPanel" class="hidden space-y-3">
+          <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-emerald-500 transition">
+            <i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400 mx-auto mb-2"></i>
+            <p class="text-sm font-medium text-slate-700">Select a CSV exported from Google Sheets</p>
+            <p class="text-xs text-slate-500 mt-0.5 mb-3">File → Download → Comma Separated Values (.csv)</p>
+            <input id="csvFileInput" type="file" accept=".csv,.tsv,.txt" class="block mx-auto text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="confirmResetModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Clear All Assignments?</h3>
+          <p class="text-xs text-slate-600 mt-1">Everyone on the roster will be moved back to Unassigned. Your linked roster list will stay intact.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">Cancel</button>
+        <button id="confirmResetBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">Clear Assignments</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg border border-slate-700 transition-all">
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'tactical_assignment_board_v1';
+
+      const ASSIGNMENT_GROUPS = [
+        {
+          id: 'elements',
+          label: 'Perimeter',
+          accent: 'blue',
+          slots: ['C1', 'C2', 'C3', 'C4'],
+        },
+        {
+          id: 'echo',
+          label: 'Echo',
+          accent: 'indigo',
+          slots: ['Echo'],
+        },
+        {
+          id: 'containment',
+          label: 'Containment',
+          accent: 'amber',
+          slots: ['Containment'],
+        },
+        {
+          id: 'vehicles',
+          label: 'Armored Vehicles',
+          accent: 'emerald',
+          slots: ['Bearcat', 'MedCat', 'Bear'],
+        },
+        {
+          id: 'admin',
+          label: 'Command / Admin',
+          accent: 'slate',
+          slots: ['Admin'],
+        },
+      ];
+
+      const ALL_SLOTS = ASSIGNMENT_GROUPS.flatMap((g) => g.slots);
+
+      const ACCENT_STYLES = {
+        blue: {
+          btn: 'border-blue-200 bg-blue-50/70 text-blue-800 hover:bg-blue-600 hover:text-white hover:border-blue-600',
+          header: 'bg-blue-50/80 border-blue-200/80',
+          dot: 'bg-blue-600',
+          badge: 'bg-blue-100 text-blue-800 border-blue-200',
+        },
+        indigo: {
+          btn: 'border-indigo-200 bg-indigo-50/70 text-indigo-800 hover:bg-indigo-600 hover:text-white hover:border-indigo-600',
+          header: 'bg-indigo-50/80 border-indigo-200/80',
+          dot: 'bg-indigo-600',
+          badge: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        },
+        amber: {
+          btn: 'border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-600 hover:text-white hover:border-amber-600',
+          header: 'bg-amber-50/80 border-amber-200/80',
+          dot: 'bg-amber-500',
+          badge: 'bg-amber-100 text-amber-900 border-amber-200',
+        },
+        emerald: {
+          btn: 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600',
+          header: 'bg-emerald-50/80 border-emerald-200/80',
+          dot: 'bg-emerald-600',
+          badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        },
+        slate: {
+          btn: 'border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-800 hover:text-white hover:border-slate-800',
+          header: 'bg-slate-100 border-slate-200',
+          dot: 'bg-slate-700',
+          badge: 'bg-slate-200 text-slate-800 border-slate-300',
+        },
+      };
+
+      const SPECIALTY_PALETTE = [
+        'bg-sky-100 text-sky-800 border-sky-200',
+        'bg-rose-100 text-rose-800 border-rose-200',
+        'bg-violet-100 text-violet-800 border-violet-200',
+        'bg-teal-100 text-teal-800 border-teal-200',
+        'bg-orange-100 text-orange-800 border-orange-200',
+        'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200',
+        'bg-lime-100 text-lime-800 border-lime-200',
+        'bg-cyan-100 text-cyan-800 border-cyan-200',
+      ];
+
+      const SAMPLE_ROSTER = [
+        { id: 'm1', name: 'Member 01', specialties: ['Team Leader', 'Entry', 'Breacher'] },
+        { id: 'm2', name: 'Member 02', specialties: ['Breacher', 'Entry'] },
+        { id: 'm3', name: 'Member 03', specialties: ['Medic', 'Driver'] },
+        { id: 'm4', name: 'Member 04', specialties: ['Entry', 'Less Lethal'] },
+        { id: 'm5', name: 'Member 05', specialties: ['Entry'] },
+        { id: 'm6', name: 'Member 06', specialties: ['Sniper / Observer', 'Comms'] },
+        { id: 'm7', name: 'Member 07', specialties: ['Sniper / Observer', 'Medic'] },
+        { id: 'm8', name: 'Member 08', specialties: ['Driver', 'Breacher', 'Comms'] },
+        { id: 'm9', name: 'Member 09', specialties: ['Medic', 'Entry'] },
+        { id: 'm10', name: 'Member 10', specialties: ['Breacher', 'Less Lethal'] },
+        { id: 'm11', name: 'Member 11', specialties: ['K9 Handler', 'Entry'] },
+        { id: 'm12', name: 'Member 12', specialties: ['Less Lethal', 'Driver'] },
+        { id: 'm13', name: 'Member 13', specialties: ['Comms', 'Driver'] },
+        { id: 'm14', name: 'Member 14', specialties: ['Driver'] },
+        { id: 'm15', name: 'Member 15', specialties: ['Entry', 'Breacher', 'Less Lethal'] },
+        { id: 'm16', name: 'Member 16', specialties: ['Command', 'Comms'] },
+      ];
+
+      function normalizeSpecialties(rawList) {
+        const result = [];
+        const seen = new Set();
+        rawList.forEach((item) => {
+          String(item ?? '')
+            .split(/[,;|]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .forEach((s) => {
+              const key = s.toLowerCase();
+              if (!seen.has(key) && result.length < 3) {
+                seen.add(key);
+                result.push(s);
+              }
+            });
+        });
+        return result.length > 0 ? result : ['General'];
+      }
+
+      function normalizeMember(m) {
+        if (Array.isArray(m.specialties)) {
+          return { ...m, specialties: normalizeSpecialties(m.specialties) };
+        }
+        return { ...m, specialties: normalizeSpecialties([m.specialty || 'General']) };
+      }
+
+      const state = {
+        roster: [],
+        assignments: {}, // { [memberId]: slotName }
+        selectedMemberId: null,
+        searchQuery: '',
+        statusFilter: 'ALL', // ALL | UNASSIGNED | ASSIGNED
+        specialtyFilter: 'ALL',
+        hideEmpty: false,
+        sourceType: 'sample', // sample | sheet | paste | csv
+        sheetUrl: '',
+        lastSynced: null,
+      };
+
+      // --- Helpers ---
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getSpecialtyColor(specialty) {
+        const key = (specialty || 'Unassigned').trim().toLowerCase();
+        let hash = 0;
+        for (let i = 0; i < key.length; i++) {
+          hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+        }
+        return SPECIALTY_PALETTE[hash % SPECIALTY_PALETTE.length];
+      }
+
+      function getGroupAccentForSlot(slot) {
+        const grp = ASSIGNMENT_GROUPS.find((g) => g.slots.includes(slot));
+        return grp ? grp.accent : 'slate';
+      }
+
+      let toastTimer = null;
+      function showToast(message) {
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toastText');
+        txt.textContent = message;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }, 2800);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              roster: state.roster,
+              assignments: state.assignments,
+              sourceType: state.sourceType,
+              sheetUrl: state.sheetUrl,
+              lastSynced: state.lastSynced,
+            })
+          );
+        } catch (_) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.roster) && parsed.roster.length > 0) {
+              state.roster = parsed.roster.map(normalizeMember);
+              state.assignments = parsed.assignments || {};
+              state.sourceType = parsed.sourceType || 'sample';
+              state.sheetUrl = parsed.sheetUrl || '';
+              state.lastSynced = parsed.lastSynced || null;
+              return;
+            }
+          }
+        } catch (_) {
+          // Ignore parse/storage errors
+        }
+        state.roster = SAMPLE_ROSTER.map((m) => ({ ...m, specialties: [...m.specialties] }));
+        state.assignments = {};
+        state.sourceType = 'sample';
+      }
+
+      // --- CSV / TSV Parsing & Google Sheets URL Conversion ---
+      function parseDelimitedText(text) {
+        const cleaned = text.replace(/^\uFEFF/, '').trim();
+        if (!cleaned) return [];
+
+        const firstLine = cleaned.split(/\r?\n/)[0] || '';
+        const delimiter = firstLine.includes('\t') && !firstLine.includes(',') ? '\t' : ',';
+
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < cleaned.length; i++) {
+          const c = cleaned[i];
+          const next = cleaned[i + 1];
+
+          if (inQuotes) {
+            if (c === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (c === '"') {
+              inQuotes = false;
+            } else {
+              field += c;
+            }
+          } else {
+            if (c === '"') {
+              inQuotes = true;
+            } else if (c === delimiter) {
+              row.push(field.trim());
+              field = '';
+            } else if (c === '\r' && next === '\n') {
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = '';
+              i++;
+            } else if (c === '\n' || c === '\r') {
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += c;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field.trim());
+          rows.push(row);
+        }
+
+        const nonEmptyRows = rows.filter((r) => r.some((cell) => cell.length > 0));
+        if (nonEmptyRows.length === 0) return [];
+
+        // Detect header row (NAME and up to 3 SPECIALTY columns)
+        const header = nonEmptyRows[0].map((h) => h.toLowerCase().trim());
+        let nameIdx = header.findIndex((h) => h === 'name' || h.includes('name'));
+        let specIndices = header
+          .map((h, idx) => ({ h, idx }))
+          .filter(({ h }) => h.includes('special') || h.includes('role') || h.includes('skill'))
+          .map(({ idx }) => idx);
+
+        let startRow = 0;
+        if (nameIdx !== -1 || specIndices.length > 0) {
+          startRow = 1;
+          if (nameIdx === -1) nameIdx = 0;
+          if (specIndices.length === 0) {
+            specIndices = [1, 2, 3].filter((idx) => idx !== nameIdx);
+          }
+        } else {
+          nameIdx = 0;
+          specIndices = [1, 2, 3];
+        }
+
+        const parsedRoster = [];
+        for (let i = startRow; i < nonEmptyRows.length; i++) {
+          const r = nonEmptyRows[i];
+          const name = (r[nameIdx] || '').trim();
+          const rawSpecs = specIndices.map((idx) => r[idx] || '');
+          const specialties = normalizeSpecialties(rawSpecs);
+          if (name) {
+            parsedRoster.push({
+              id: 'm_' + i + '_' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12),
+              name,
+              specialties,
+            });
+          }
+        }
+        return parsedRoster;
+      }
+
+      function buildGoogleSheetCsvUrls(inputUrl) {
+        const trimmed = inputUrl.trim();
+        if (!trimmed) return [];
+
+        // Already a published CSV link
+        if (trimmed.includes('output=csv') || trimmed.includes('tqx=out:csv') || trimmed.endsWith('.csv')) {
+          return [trimmed];
+        }
+
+        // Standard Google Sheets URL: /spreadsheets/d/<ID>/...
+        const idMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        const gidMatch = trimmed.match(/[?#&]gid=([0-9]+)/);
+        if (idMatch) {
+          const sheetId = idMatch[1];
+          const gidParam = gidMatch ? `&gid=${gidMatch[1]}` : '';
+          return [
+            `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv${gidParam}`,
+            `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv${gidParam}`,
+          ];
+        }
+
+        // Fallback: try directly if user pasted a raw URL
+        return [trimmed];
+      }
+
+      async function fetchGoogleSheet(url) {
+        const candidates = buildGoogleSheetCsvUrls(url);
+        if (candidates.length === 0) {
+          throw new Error('Please enter a valid Google Sheets URL.');
+        }
+
+        let lastErr = null;
+        for (const fetchUrl of candidates) {
+          try {
+            const res = await fetch(fetchUrl);
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status}`);
+            }
+            const text = await res.text();
+            if (text.trim().startsWith('<!DOCTYPE html') || text.trim().startsWith('<html')) {
+              throw new Error('Sheet requires sign-in or is not publicly shared.');
+            }
+            const roster = parseDelimitedText(text);
+            if (roster.length === 0) {
+              throw new Error('No rows found with NAME and SPECIALTY columns.');
+            }
+            return roster;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error('Unable to load Google Sheet.');
+      }
+
+      function applyNewRoster(newRoster, sourceType, sheetUrl) {
+        // Preserve existing assignments by matching normalized name
+        const oldByName = {};
+        state.roster.forEach((m) => {
+          if (state.assignments[m.id]) {
+            oldByName[m.name.toLowerCase()] = state.assignments[m.id];
+          }
+        });
+
+        const nextAssignments = {};
+        newRoster.forEach((m) => {
+          const prevSlot = oldByName[m.name.toLowerCase()];
+          if (prevSlot && ALL_SLOTS.includes(prevSlot)) {
+            nextAssignments[m.id] = prevSlot;
+          }
+        });
+
+        state.roster = newRoster;
+        state.assignments = nextAssignments;
+        state.selectedMemberId = null;
+        state.sourceType = sourceType;
+        if (sheetUrl !== undefined) state.sheetUrl = sheetUrl;
+        state.lastSynced = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        saveState();
+        renderAll();
+      }
+
+      // --- State Mutations ---
+      function assignMember(memberId, slot) {
+        if (!memberId) return;
+        const member = state.roster.find((m) => m.id === memberId);
+        if (!member) return;
+
+        if (!slot) {
+          delete state.assignments[memberId];
+          showToast(`Unassigned ${member.name}`);
+        } else {
+          state.assignments[memberId] = slot;
+          showToast(`Assigned ${member.name} → ${slot}`);
+        }
+
+        // If the assigned member was the selected one, auto-advance or deselect
+        if (state.selectedMemberId === memberId && slot) {
+          state.selectedMemberId = null;
+        }
+        saveState();
+        renderAll();
+      }
+
+      function selectMember(memberId) {
+        state.selectedMemberId = state.selectedMemberId === memberId ? null : memberId;
+        renderAll();
+      }
+
+      // --- Rendering ---
+      function renderHeaderStatus() {
+        const badge = document.getElementById('sourceBadge');
+        const syncText = document.getElementById('lastSyncText');
+        const refreshBtn = document.getElementById('refreshSheetBtn');
+
+        if (state.sourceType === 'sheet') {
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Google Sheet Linked (${state.roster.length})</span>`;
+          refreshBtn.classList.remove('hidden');
+          refreshBtn.classList.add('inline-flex');
+        } else if (state.sourceType === 'paste') {
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>Pasted from Sheets (${state.roster.length})</span>`;
+          refreshBtn.classList.add('hidden');
+          refreshBtn.classList.remove('inline-flex');
+        } else if (state.sourceType === 'csv') {
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span><span>CSV Imported (${state.roster.length})</span>`;
+          refreshBtn.classList.add('hidden');
+          refreshBtn.classList.remove('inline-flex');
+        } else {
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Sample Roster (${state.roster.length})</span>`;
+          refreshBtn.classList.add('hidden');
+          refreshBtn.classList.remove('inline-flex');
+        }
+
+        syncText.textContent = state.lastSynced ? `• Updated ${state.lastSynced}` : '';
+      }
+
+      function renderAssignmentControls() {
+        const banner = document.getElementById('selectedMemberBanner');
+        const clearBtn = document.getElementById('clearSelectionBtn');
+        const container = document.getElementById('assignmentButtonsContainer');
+
+        const selected = state.roster.find((m) => m.id === state.selectedMemberId);
+
+        if (selected) {
+          const currentSlot = state.assignments[selected.id];
+          clearBtn.classList.remove('hidden');
+          banner.className = 'mb-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs flex items-center justify-between gap-2';
+          banner.innerHTML = `
+            <div class="min-w-0">
+              <div class="font-bold text-blue-950 truncate">${escapeHtml(selected.name)}</div>
+              ${currentSlot ? `<div class="text-blue-700 font-semibold mt-0.5">Currently: ${escapeHtml(currentSlot)}</div>` : ''}
+            </div>
+            ${currentSlot ? `<button data-action="unassign-selected" type="button" class="shrink-0 px-2 py-1 rounded bg-white border border-blue-200 text-rose-600 hover:bg-rose-50 font-semibold transition">Unassign</button>` : ''}
+          `;
+        } else {
+          clearBtn.classList.add('hidden');
+          banner.className = 'mb-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-500 flex items-center justify-between gap-2';
+          banner.innerHTML = '<span>Select a name from the roster below, then click an assignment.</span>';
+        }
+
+        const countsBySlot = {};
+        ALL_SLOTS.forEach((s) => (countsBySlot[s] = 0));
+        Object.values(state.assignments).forEach((s) => {
+          if (countsBySlot[s] !== undefined) countsBySlot[s]++;
+        });
+
+        container.innerHTML = ASSIGNMENT_GROUPS.map((group) => {
+          const styles = ACCENT_STYLES[group.accent];
+          const buttonsHtml = group.slots
+            .map((slot) => {
+              const isCurrent = selected && state.assignments[selected.id] === slot;
+              const disabledClass = selected ? '' : 'opacity-60 cursor-not-allowed';
+              const activeRing = isCurrent ? 'ring-2 ring-offset-1 ring-blue-600 font-bold' : 'font-semibold';
+              return `
+                <button
+                  type="button"
+                  data-assign-slot="${escapeHtml(slot)}"
+                  ${selected ? '' : 'disabled'}
+                  class="px-2.5 py-2 rounded-lg border text-xs flex items-center justify-between gap-1.5 transition ${styles.btn} ${activeRing} ${disabledClass}"
+                >
+                  <span class="truncate">${escapeHtml(slot)}</span>
+                  <span class="px-1.5 py-0.5 rounded-md bg-white/80 text-slate-700 text-[10px] font-bold">${countsBySlot[slot]}</span>
+                </button>
+              `;
+            })
+            .join('');
+
+          const cols =
+            group.slots.length === 4
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : group.slots.length === 3
+              ? 'grid-cols-3'
+              : 'grid-cols-1';
+
+          return `
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">${escapeHtml(group.label)}</div>
+              <div class="grid ${cols} gap-1.5">${buttonsHtml}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderSpecialtyFilterOptions() {
+        const select = document.getElementById('specialtyFilterSelect');
+        const specialties = Array.from(
+          new Set(state.roster.flatMap((m) => m.specialties || []))
+        ).sort((a, b) => a.localeCompare(b));
+        const prev = state.specialtyFilter;
+        select.innerHTML =
+          '<option value="ALL">All Specialties</option>' +
+          specialties.map((sp) => `<option value="${escapeHtml(sp)}">${escapeHtml(sp)}</option>`).join('');
+        select.value = specialties.includes(prev) ? prev : 'ALL';
+        state.specialtyFilter = select.value;
+      }
+
+      function renderRosterList() {
+        const listEl = document.getElementById('rosterList');
+        const countPill = document.getElementById('rosterCountPill');
+        const q = state.searchQuery.trim().toLowerCase();
+
+        const filtered = state.roster.filter((m) => {
+          const assignedSlot = state.assignments[m.id];
+          if (state.statusFilter === 'UNASSIGNED' && assignedSlot) return false;
+          if (state.statusFilter === 'ASSIGNED' && !assignedSlot) return false;
+          const specs = m.specialties || [];
+          if (state.specialtyFilter !== 'ALL' && !specs.includes(state.specialtyFilter)) return false;
+          if (
+            q &&
+            !m.name.toLowerCase().includes(q) &&
+            !specs.some((sp) => sp.toLowerCase().includes(q))
+          ) {
+            return false;
+          }
+          return true;
+        });
+
+        countPill.textContent = `${filtered.length}/${state.roster.length}`;
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="p-6 text-center text-xs text-slate-500">
+              No personnel match the current filter.
+            </div>
+          `;
+          return;
+        }
+
+        const slotOptionsHtml = ALL_SLOTS.map(
+          (s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`
+        ).join('');
+
+        listEl.innerHTML = filtered
+          .map((m) => {
+            const isSelected = state.selectedMemberId === m.id;
+            const slot = state.assignments[m.id] || '';
+            const specs = (m.specialties || []).slice(0, 3);
+            const specBadgesHtml = specs
+              .map(
+                (sp) =>
+                  `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${getSpecialtyColor(sp)}">${escapeHtml(sp)}</span>`
+              )
+              .join('');
+            const rowBg = isSelected
+              ? 'bg-blue-50/90 ring-1 ring-inset ring-blue-300'
+              : 'hover:bg-slate-50';
+
+            return `
+              <div data-member-row="${escapeHtml(m.id)}" class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 cursor-pointer transition ${rowBg}">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full shrink-0 ${slot ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+                    <span class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                  </div>
+                  <div class="mt-1 flex items-center gap-1.5 flex-wrap pl-4">
+                    ${specBadgesHtml}
+                    ${
+                      slot
+                        ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${ACCENT_STYLES[getGroupAccentForSlot(slot)].badge}">${escapeHtml(slot)}</span>`
+                        : ''
+                    }
+                  </div>
+                </div>
+                <div class="shrink-0" data-stop-prop="true">
+                  <select
+                    data-quick-select="${escapeHtml(m.id)}"
+                    aria-label="Assign ${escapeHtml(m.name)}"
+                    class="text-xs rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Unassigned</option>
+                    ${slotOptionsHtml.replace(
+                      `value="${escapeHtml(slot)}"`,
+                      `value="${escapeHtml(slot)}" selected`
+                    )}
+                  </select>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderBreakdown() {
+        const total = state.roster.length;
+        const assignedMembers = state.roster.filter((m) => Boolean(state.assignments[m.id]));
+        const assignedCount = assignedMembers.length;
+        const unassignedCount = total - assignedCount;
+
+        // Group members by slot
+        const bySlot = {};
+        ALL_SLOTS.forEach((s) => (bySlot[s] = []));
+        state.roster.forEach((m) => {
+          const slot = state.assignments[m.id];
+          if (slot && bySlot[slot]) {
+            bySlot[slot].push(m);
+          }
+        });
+
+        const activeUnitsCount = ALL_SLOTS.filter((s) => bySlot[s].length > 0).length;
+
+        document.getElementById('kpiTotal').textContent = String(total);
+        document.getElementById('kpiAssigned').textContent = String(assignedCount);
+        document.getElementById('kpiUnassigned').textContent = String(unassignedCount);
+        document.getElementById('kpiActiveUnits').textContent = `${activeUnitsCount} / ${ALL_SLOTS.length}`;
+
+
+
+        // Breakdown Cards
+        const container = document.getElementById('breakdownContainer');
+        const groupsHtml = ASSIGNMENT_GROUPS.map((group) => {
+          const visibleSlots = group.slots.filter((slot) => !state.hideEmpty || bySlot[slot].length > 0);
+          if (visibleSlots.length === 0) return '';
+
+          const styles = ACCENT_STYLES[group.accent];
+          const gridCols =
+            visibleSlots.length === 1
+              ? 'grid-cols-1'
+              : visibleSlots.length === 2
+              ? 'grid-cols-1 md:grid-cols-2'
+              : visibleSlots.length === 3
+              ? 'grid-cols-1 md:grid-cols-3'
+              : 'grid-cols-1 md:grid-cols-2';
+
+          const cardsHtml = visibleSlots
+            .map((slot) => {
+              const members = bySlot[slot];
+
+              const membersListHtml =
+                members.length === 0
+                  ? `<div class="py-5 text-center text-xs text-slate-400">No personnel assigned</div>`
+                  : `<ul class="divide-y divide-slate-100">
+                      ${members
+                        .map(
+                          (m) => `
+                          <li class="px-3.5 py-2 flex items-center justify-between gap-2 hover:bg-slate-50 transition">
+                            <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(m.name)}</span>
+                            <button
+                              type="button"
+                              data-unassign-member="${escapeHtml(m.id)}"
+                              title="Remove from ${escapeHtml(slot)}"
+                              class="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0"
+                            >
+                              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                          </li>
+                        `
+                        )
+                        .join('')}
+                    </ul>`;
+
+              return `
+                <div class="bg-white/85 backdrop-blur-[2px] rounded-xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+                  <div class="px-3.5 py-2.5 border-b ${styles.header} flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full ${styles.dot}"></span>
+                      <h3 class="text-sm font-bold text-slate-900">${escapeHtml(slot)}</h3>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-white/90 text-slate-700 border border-slate-200">
+                      ${members.length}
+                    </span>
+                  </div>
+                  <div class="flex-1">${membersListHtml}</div>
+                </div>
+              `;
+            })
+            .join('');
+
+          return `
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">${escapeHtml(group.label)}</h2>
+              </div>
+              <div class="grid ${gridCols} gap-3">
+                ${cardsHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.innerHTML =
+          groupsHtml.trim() ||
+          `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+            No personnel assigned yet. Select a name on the left to populate the breakdown.
+          </div>`;
+      }
+
+      function renderAll() {
+        renderHeaderStatus();
+        renderAssignmentControls();
+        renderSpecialtyFilterOptions();
+        renderRosterList();
+        renderBreakdown();
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      }
+
+      // --- Copy Plain-Text Summary ---
+      function buildPlainTextBreakdown() {
+        const lines = ['ASSIGNMENT BREAKDOWN', '===================='];
+        ASSIGNMENT_GROUPS.forEach((group) => {
+          group.slots.forEach((slot) => {
+            const members = state.roster.filter((m) => state.assignments[m.id] === slot);
+            if (members.length === 0) return;
+            lines.push(`\n${slot} (${members.length})`);
+            members.forEach((m) => lines.push(`  - ${m.name}`));
+          });
+        });
+        const unassigned = state.roster.filter((m) => !state.assignments[m.id]);
+        if (unassigned.length > 0) {
+          lines.push(`\nUnassigned (${unassigned.length})`);
+          unassigned.forEach((m) => lines.push(`  - ${m.name} (${(m.specialties || []).join(', ')})`));
+        }
+        return lines.join('\n');
+      }
+
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(text)
+            .then(() => showToast('Breakdown copied to clipboard'))
+            .catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Breakdown copied to clipboard');
+        } catch (_) {
+          showToast('Could not copy automatically');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // --- Modal Controls ---
+      function setModalFeedback(type, msg) {
+        const el = document.getElementById('modalFeedback');
+        if (!msg) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.classList.remove('hidden');
+        if (type === 'error') {
+          el.className = 'rounded-lg px-3.5 py-2.5 text-xs bg-rose-50 text-rose-800 border border-rose-200';
+        } else if (type === 'info') {
+          el.className = 'rounded-lg px-3.5 py-2.5 text-xs bg-blue-50 text-blue-800 border border-blue-200';
+        } else {
+          el.className = 'rounded-lg px-3.5 py-2.5 text-xs bg-emerald-50 text-emerald-800 border border-emerald-200';
+        }
+        el.textContent = msg;
+      }
+
+      function openSheetModal() {
+        document.getElementById('sheetUrlInput').value = state.sheetUrl || '';
+        setModalFeedback(null, '');
+        document.getElementById('sheetModal').classList.remove('hidden');
+      }
+
+      function closeSheetModal() {
+        document.getElementById('sheetModal').classList.add('hidden');
+      }
+
+      function switchModalTab(tab) {
+        const tabs = [
+          { key: 'url', btn: 'tabUrlBtn', panel: 'tabUrlPanel' },
+          { key: 'paste', btn: 'tabPasteBtn', panel: 'tabPastePanel' },
+          { key: 'upload', btn: 'tabUploadBtn', panel: 'tabUploadPanel' },
+        ];
+        tabs.forEach((t) => {
+          const btn = document.getElementById(t.btn);
+          const panel = document.getElementById(t.panel);
+          if (t.key === tab) {
+            btn.className = 'pb-2.5 border-b-2 border-emerald-600 text-emerald-700 transition';
+            panel.classList.remove('hidden');
+          } else {
+            btn.className = 'pb-2.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+            panel.classList.add('hidden');
+          }
+        });
+        setModalFeedback(null, '');
+      }
+
+      // --- Event Listeners ---
+      function attachEvents() {
+        // Header buttons
+        document.getElementById('openSheetModalBtn').addEventListener('click', openSheetModal);
+        document.getElementById('closeSheetModalBtn').addEventListener('click', closeSheetModal);
+        document.getElementById('sheetModal').addEventListener('click', (e) => {
+          if (e.target.id === 'sheetModal') closeSheetModal();
+        });
+
+        document.getElementById('refreshSheetBtn').addEventListener('click', async () => {
+          if (!state.sheetUrl) return;
+          showToast('Syncing Google Sheet...');
+          try {
+            const roster = await fetchGoogleSheet(state.sheetUrl);
+            applyNewRoster(roster, 'sheet', state.sheetUrl);
+            showToast(`Synced ${roster.length} personnel from Google Sheet`);
+          } catch (err) {
+            showToast(`Sync failed: ${err.message}`);
+          }
+        });
+
+        document.getElementById('copySummaryBtn').addEventListener('click', () => {
+          copyToClipboard(buildPlainTextBreakdown());
+        });
+
+        document.getElementById('clearAllBtn').addEventListener('click', () => {
+          document.getElementById('confirmResetModal').classList.remove('hidden');
+        });
+        document.getElementById('cancelResetBtn').addEventListener('click', () => {
+          document.getElementById('confirmResetModal').classList.add('hidden');
+        });
+        document.getElementById('confirmResetBtn').addEventListener('click', () => {
+          state.assignments = {};
+          state.selectedMemberId = null;
+          saveState();
+          renderAll();
+          document.getElementById('confirmResetModal').classList.add('hidden');
+          showToast('All assignments cleared');
+        });
+
+        // Modal tabs
+        document.getElementById('tabUrlBtn').addEventListener('click', () => switchModalTab('url'));
+        document.getElementById('tabPasteBtn').addEventListener('click', () => switchModalTab('paste'));
+        document.getElementById('tabUploadBtn').addEventListener('click', () => switchModalTab('upload'));
+
+        // Connect Google Sheet URL
+        document.getElementById('connectSheetUrlBtn').addEventListener('click', async () => {
+          const url = document.getElementById('sheetUrlInput').value.trim();
+          if (!url) {
+            setModalFeedback('error', 'Please paste a Google Sheets link first.');
+            return;
+          }
+          setModalFeedback('info', 'Connecting to Google Sheets...');
+          try {
+            const roster = await fetchGoogleSheet(url);
+            applyNewRoster(roster, 'sheet', url);
+            closeSheetModal();
+            showToast(`Loaded ${roster.length} personnel from Google Sheet`);
+          } catch (err) {
+            setModalFeedback(
+              'error',
+              `${err.message} Make sure the sheet is shared as "Anyone with the link can view" or published to the web as CSV — or use the Paste from Sheets tab.`
+            );
+          }
+        });
+
+        // Load sample roster
+        document.getElementById('loadSampleBtn').addEventListener('click', () => {
+          applyNewRoster(
+            SAMPLE_ROSTER.map((m) => ({ ...m, specialties: [...m.specialties] })),
+            'sample',
+            ''
+          );
+          closeSheetModal();
+          showToast('Sample roster loaded');
+        });
+
+        // Import pasted rows
+        document.getElementById('importPasteBtn').addEventListener('click', () => {
+          const raw = document.getElementById('pasteDataInput').value;
+          const roster = parseDelimitedText(raw);
+          if (roster.length === 0) {
+            setModalFeedback('error', 'Could not find any rows. Paste two columns (NAME and SPECIALTY).');
+            return;
+          }
+          applyNewRoster(roster, 'paste', '');
+          document.getElementById('pasteDataInput').value = '';
+          closeSheetModal();
+          showToast(`Imported ${roster.length} personnel`);
+        });
+
+        // Upload CSV file
+        document.getElementById('csvFileInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const roster = parseDelimitedText(String(reader.result || ''));
+            if (roster.length === 0) {
+              setModalFeedback('error', 'No valid NAME / SPECIALTY rows found in that CSV file.');
+              return;
+            }
+            applyNewRoster(roster, 'csv', '');
+            e.target.value = '';
+            closeSheetModal();
+            showToast(`Imported ${roster.length} personnel from CSV`);
+          };
+          reader.readAsText(file);
+        });
+
+        // Clear selected member
+        document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+          state.selectedMemberId = null;
+          renderAll();
+        });
+
+        // Delegated click for unassign-selected button inside banner
+        document.getElementById('selectedMemberBanner').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-action="unassign-selected"]');
+          if (btn && state.selectedMemberId) {
+            assignMember(state.selectedMemberId, '');
+          }
+        });
+
+        // Delegated click for assignment buttons
+        document.getElementById('assignmentButtonsContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-assign-slot]');
+          if (!btn || btn.disabled) return;
+          const slot = btn.getAttribute('data-assign-slot');
+          if (state.selectedMemberId && slot) {
+            assignMember(state.selectedMemberId, slot);
+          }
+        });
+
+        // Add member inline form
+        const addForm = document.getElementById('addMemberForm');
+        document.getElementById('toggleAddMemberBtn').addEventListener('click', () => {
+          addForm.classList.toggle('hidden');
+          if (!addForm.classList.contains('hidden')) {
+            document.getElementById('newMemberName').focus();
+          }
+        });
+        document.getElementById('cancelAddMemberBtn').addEventListener('click', () => {
+          addForm.classList.add('hidden');
+        });
+        addForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameInput = document.getElementById('newMemberName');
+          const spec1Input = document.getElementById('newMemberSpecialty1');
+          const spec2Input = document.getElementById('newMemberSpecialty2');
+          const spec3Input = document.getElementById('newMemberSpecialty3');
+          const name = nameInput.value.trim();
+          const specialties = normalizeSpecialties([spec1Input.value, spec2Input.value, spec3Input.value]);
+          if (!name || !spec1Input.value.trim()) return;
+          const newId = 'm_custom_' + Date.now();
+          state.roster.unshift({ id: newId, name, specialties });
+          state.selectedMemberId = newId;
+          nameInput.value = '';
+          spec1Input.value = '';
+          spec2Input.value = '';
+          spec3Input.value = '';
+          addForm.classList.add('hidden');
+          saveState();
+          renderAll();
+          showToast(`Added ${name} (${specialties.join(', ')})`);
+        });
+
+        // Roster search & filters
+        document.getElementById('rosterSearchInput').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderRosterList();
+        });
+
+        const statusButtons = [
+          { id: 'filterAllBtn', val: 'ALL' },
+          { id: 'filterUnassignedBtn', val: 'UNASSIGNED' },
+          { id: 'filterAssignedBtn', val: 'ASSIGNED' },
+        ];
+        statusButtons.forEach(({ id, val }) => {
+          document.getElementById(id).addEventListener('click', () => {
+            state.statusFilter = val;
+            statusButtons.forEach((b) => {
+              const el = document.getElementById(b.id);
+              el.className =
+                b.val === val
+                  ? 'px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-900 shadow-sm transition'
+                  : 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+            });
+            renderRosterList();
+          });
+        });
+
+        document.getElementById('specialtyFilterSelect').addEventListener('change', (e) => {
+          state.specialtyFilter = e.target.value;
+          renderRosterList();
+        });
+
+        // Roster row selection & quick dropdown
+        document.getElementById('rosterList').addEventListener('click', (e) => {
+          if (e.target.closest('[data-stop-prop="true"]')) return;
+          const row = e.target.closest('[data-member-row]');
+          if (!row) return;
+          selectMember(row.getAttribute('data-member-row'));
+        });
+
+        document.getElementById('rosterList').addEventListener('change', (e) => {
+          const select = e.target.closest('[data-quick-select]');
+          if (!select) return;
+          const memberId = select.getAttribute('data-quick-select');
+          assignMember(memberId, select.value);
+        });
+
+        // Hide empty toggle
+        document.getElementById('hideEmptyToggle').addEventListener('change', (e) => {
+          state.hideEmpty = e.target.checked;
+          renderBreakdown();
+          if (window.lucide) window.lucide.createIcons();
+        });
+
+        // Unassign from breakdown card
+        document.getElementById('breakdownContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-unassign-member]');
+          if (!btn) return;
+          assignMember(btn.getAttribute('data-unassign-member'), '');
+        });
+      }
+
+      // --- Init ---
+      loadState();
+      attachEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
